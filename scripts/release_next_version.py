@@ -100,28 +100,32 @@ def _current_branch() -> str:
     return branch
 
 
-def _parse_version(version: str) -> tuple[int, int, int]:
-    """Parse a semantic version of the form X.Y.Z."""
+def _parse_version(version: str) -> tuple[int, ...]:
+    """Parse a dotted numeric version (2 to 4 parts, e.g. X.Y, X.Y.Z, X.Y.Z.B)."""
     parts = version.split(".")
-    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+    if not (2 <= len(parts) <= 4) or not all(part.isdigit() for part in parts):
         raise ValueError(f"Unsupported version format: {version}")
     return tuple(int(part) for part in parts)
 
 
 def _next_version(current_version: str, bump: str, custom_version: str | None) -> str:
-    """Return the next release version."""
+    """Return the next release version, preserving the current component count."""
     if bump == "custom":
         if not custom_version:
             raise SystemExit("Custom version selected but no version was provided.")
         _parse_version(custom_version)
         return custom_version
 
-    major, minor, patch = _parse_version(current_version)
-    if bump == "major":
-        return f"{major + 1}.0.0"
-    if bump == "minor":
-        return f"{major}.{minor + 1}.0"
-    return f"{major}.{minor}.{patch + 1}"
+    parts = list(_parse_version(current_version))
+    # Pad to at least major.minor.patch so the bump positions always exist.
+    while len(parts) < 3:
+        parts.append(0)
+
+    bump_index = {"major": 0, "minor": 1, "patch": 2}[bump]
+    parts[bump_index] += 1
+    for index in range(bump_index + 1, len(parts)):
+        parts[index] = 0
+    return ".".join(str(part) for part in parts)
 
 
 def _prompt_bump() -> str:
