@@ -398,9 +398,13 @@ class MatterNodeLastInterviewSensor(MatterNodeDiagnosticSensor):
         if parsed is None:
             return None
         if parsed.tzinfo is None:
-            # Matter Server reports naive UTC timestamps; make them tz-aware
-            # so Home Assistant can do time-math in templates/automations.
-            parsed = parsed.replace(tzinfo=dt_util.UTC)
+            # Matter Server reports last_interview as a *naive* timestamp in its
+            # own local time. Running as the Matter Server add-on it shares Home
+            # Assistant's timezone, so interpret the value as local rather than
+            # UTC -- otherwise HA shifts it by the UTC offset and shows a time
+            # that is hours off the real interview. Aware values (with an
+            # explicit offset) are respected as-is.
+            parsed = parsed.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
         return parsed
 
 
